@@ -1,0 +1,621 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MineraAds — Minerador de Ofertas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --ore:#f97316;--ore2:#ea580c;--ore3:#fff7ed;
+  --bg:#0a0a0f;--surface:#13131a;--surface2:#1c1c27;--surface3:#22222f;
+  --border:#2a2a3a;--border2:#3a3a50;
+  --text:#f0f0f8;--muted:#8888aa;--subtle:#555570;
+  --green:#22c55e;--green-bg:rgba(34,197,94,.12);--green-border:rgba(34,197,94,.25);
+  --amber:#f59e0b;--amber-bg:rgba(245,158,11,.12);--amber-border:rgba(245,158,11,.25);
+  --red:#ef4444;--red-bg:rgba(239,68,68,.12);--red-border:rgba(239,68,68,.25);
+  --blue:#60a5fa;
+  --r:10px;--r-sm:7px;
+  --shadow:0 8px 32px rgba(0,0,0,.5);
+  --glow:0 0 40px rgba(249,115,22,.12);
+}
+
+body{font-family:'Syne',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+
+/* Grain texture overlay */
+body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+  opacity:.4}
+
+/* Ambient glow */
+body::after{content:'';position:fixed;top:-200px;left:50%;transform:translateX(-50%);width:600px;height:400px;background:radial-gradient(ellipse,rgba(249,115,22,.08) 0%,transparent 70%);pointer-events:none;z-index:0}
+
+/* HEADER */
+header{height:56px;background:rgba(10,10,15,.92);backdrop-filter:blur(20px);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 24px;position:sticky;top:0;z-index:100}
+.logo{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:800;letter-spacing:-.02em}
+.logo-icon{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,var(--ore),var(--ore2));display:grid;place-items:center;font-size:14px}
+.logo-text em{color:var(--ore);font-style:normal}
+.head-right{display:flex;align-items:center;gap:8px}
+.pill{font-size:11px;font-family:'JetBrains Mono',monospace;border-radius:999px;padding:4px 10px;border:1px solid}
+.pill-green{color:var(--green);border-color:var(--green-border);background:var(--green-bg)}
+.pill-ore{color:var(--ore);border-color:rgba(249,115,22,.3);background:rgba(249,115,22,.08)}
+
+/* MAIN */
+main{max-width:1360px;margin:0 auto;padding:20px 20px 60px;position:relative;z-index:1}
+
+/* SEARCH PANEL */
+.search-panel{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:22px;margin-bottom:16px;box-shadow:var(--glow)}
+.panel-label{font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--ore);margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.panel-label::after{content:'';flex:1;height:1px;background:linear-gradient(to right,var(--border),transparent)}
+
+.modes{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap}
+.mode{border:1px solid var(--border);background:var(--surface2);color:var(--muted);border-radius:var(--r-sm);padding:8px 14px;font-size:12px;font-weight:700;cursor:pointer;font-family:'Syne',sans-serif;transition:.15s;display:flex;align-items:center;gap:6px}
+.mode .dot{width:6px;height:6px;border-radius:50%;background:var(--muted);transition:.15s}
+.mode.on{border-color:var(--ore);background:rgba(249,115,22,.08);color:var(--ore)}
+.mode.on .dot{background:var(--ore);box-shadow:0 0 6px var(--ore)}
+
+.filters{display:grid;grid-template-columns:2.5fr 1fr 1fr 1fr auto;gap:10px;align-items:end;margin-bottom:12px}
+.adv-filters{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:10px}
+.fg{display:flex;flex-direction:column;gap:5px}
+.fg label{font-size:11px;color:var(--muted);font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.fg input,.fg select{height:40px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface2);color:var(--text);padding:0 12px;font:inherit;font-size:13px;transition:.15s}
+.fg input:focus,.fg select:focus{outline:none;border-color:var(--ore);background:var(--surface3)}
+.fg input::placeholder{color:var(--subtle)}
+
+/* MIN CREATIVES CONTROL */
+.mine-bar{display:flex;align-items:center;gap:12px;padding:14px 16px;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--r-sm);margin-bottom:12px}
+.mine-icon{font-size:18px}
+.mine-label{font-size:12px;font-weight:700;color:var(--text)}
+.mine-sub{font-size:11px;color:var(--muted)}
+.mine-chips{display:flex;gap:5px;margin-left:auto;flex-wrap:wrap}
+.mchip{border:1px solid var(--border);background:transparent;color:var(--muted);border-radius:6px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer;font-family:'Syne',sans-serif;transition:.15s}
+.mchip.on{background:rgba(249,115,22,.15);border-color:var(--ore);color:var(--ore)}
+
+/* SEARCH BUTTON */
+.btn-search{height:40px;border:0;border-radius:var(--r-sm);background:linear-gradient(135deg,var(--ore),var(--ore2));color:#fff;padding:0 24px;font-weight:800;font-size:14px;cursor:pointer;font-family:'Syne',sans-serif;transition:.15s;white-space:nowrap;display:flex;align-items:center;gap:8px}
+.btn-search:hover{filter:brightness(1.1)}
+.btn-search:disabled{opacity:.45;cursor:not-allowed}
+.spin{width:14px;height:14px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;display:none}
+.btn-search.loading .spin{display:block}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* STATS ROW */
+.stats{display:none;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:16px}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:14px;position:relative;overflow:hidden}
+.stat::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+.stat-ore::before{background:linear-gradient(to right,var(--ore),var(--ore2))}
+.stat-green::before{background:var(--green)}
+.stat-blue::before{background:var(--blue)}
+.stat-amber::before{background:var(--amber)}
+.stat-red::before{background:var(--red)}
+.stat small{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.stat b{display:block;font-size:24px;font-weight:800;margin:4px 0 2px;font-family:'JetBrains Mono',monospace}
+.stat span{font-size:10px;color:var(--subtle)}
+
+/* SCALE FILTER */
+.scale-row{display:flex;align-items:center;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.scale-label{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.chip{border:1px solid var(--border);background:transparent;color:var(--muted);border-radius:999px;padding:5px 13px;font-size:12px;font-weight:700;cursor:pointer;font-family:'Syne',sans-serif;transition:.15s}
+.chip:hover{border-color:var(--border2);color:var(--text)}
+.chip.on{background:var(--ore);border-color:var(--ore);color:#fff}
+
+/* ERROR */
+.error{display:none;background:var(--red-bg);border:1px solid var(--red-border);color:var(--red);border-radius:var(--r);padding:14px 16px;font-size:13px;margin-bottom:16px}
+
+/* RESULTS */
+.results-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.results-count{font-size:13px;font-weight:700}
+.results-count em{color:var(--ore);font-style:normal;font-family:'JetBrains Mono',monospace}
+.sort-select{height:32px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface2);color:var(--text);padding:0 10px;font:inherit;font-size:12px}
+
+/* GRID */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+
+/* CARD */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;transition:.2s;cursor:default}
+.card:hover{border-color:var(--border2);transform:translateY(-2px);box-shadow:0 12px 40px rgba(0,0,0,.4)}
+
+/* THUMB */
+.thumb{height:220px;background:var(--surface2);position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.thumb-img{width:100%;height:100%;object-fit:cover;display:block;transition:.3s}
+.card:hover .thumb-img{transform:scale(1.03)}
+.thumb-placeholder{text-align:center;color:var(--subtle)}
+.thumb-placeholder svg{width:36px;height:36px;fill:var(--border)}
+.thumb-placeholder p{font-size:11px;margin-top:6px}
+
+/* CREATIVE COUNT BADGE — destaque máximo */
+.creative-badge{position:absolute;top:10px;right:10px;background:rgba(10,10,15,.9);backdrop-filter:blur(8px);border:1px solid rgba(249,115,22,.5);border-radius:8px;padding:6px 10px;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:52px}
+.creative-badge-num{font-size:18px;font-weight:800;color:var(--ore);line-height:1;font-family:'JetBrains Mono',monospace}
+.creative-badge-label{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+
+/* PLATFORM BADGE */
+.platform-badge{position:absolute;top:10px;left:10px;background:rgba(10,10,15,.8);backdrop-filter:blur(6px);color:rgba(255,255,255,.8);border-radius:6px;padding:4px 8px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* VALIDATION TAG */
+.vtag{position:absolute;bottom:10px;left:10px;border-radius:6px;padding:4px 8px;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.04em}
+.vtag-hot{background:rgba(239,68,68,.85);color:#fff}
+.vtag-warm{background:rgba(245,158,11,.85);color:#fff}
+.vtag-cold{background:rgba(34,197,94,.85);color:#fff}
+
+/* MINI PREVIEW STRIP */
+.preview-strip{position:absolute;bottom:10px;right:10px;display:flex;gap:4px;align-items:center}
+.mini-img{width:36px;height:36px;border:2px solid rgba(255,255,255,.15);border-radius:6px;object-fit:cover;background:var(--surface2)}
+.more-badge{width:36px;height:36px;border-radius:6px;background:rgba(10,10,15,.8);color:rgba(255,255,255,.7);font-size:10px;font-weight:800;display:grid;place-items:center;border:1px solid var(--border)}
+
+/* CARD BODY */
+.card-body{padding:14px}
+.card-top{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.ava{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:11px;flex-shrink:0;text-transform:uppercase}
+.page-name{font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.page-days{font-size:10px;color:var(--muted);margin-top:1px}
+.copy-text{font-size:12px;line-height:1.6;color:var(--muted);margin-bottom:12px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;min-height:58px}
+
+/* METRICS ROW */
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
+.metric{background:var(--surface2);border:1px solid var(--border);border-radius:var(--r-sm);padding:8px;text-align:center}
+.metric b{font-size:14px;font-weight:800;font-family:'JetBrains Mono',monospace;display:block}
+.metric span{font-size:10px;color:var(--muted);display:block;margin-top:1px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.metric.highlight{border-color:rgba(249,115,22,.3);background:rgba(249,115,22,.06)}
+.metric.highlight b{color:var(--ore)}
+
+/* CARD FOOTER */
+.card-foot{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--border);padding-top:10px}
+.date-text{font-size:10px;color:var(--subtle);font-family:'JetBrains Mono',monospace}
+.actions{display:flex;gap:6px}
+.btn-icon{width:30px;height:30px;border:1px solid var(--border);background:transparent;color:var(--muted);border-radius:var(--r-sm);cursor:pointer;display:grid;place-items:center;font-size:12px;transition:.15s}
+.btn-icon:hover{border-color:var(--border2);color:var(--text)}
+.btn-view{height:30px;border:0;border-radius:var(--r-sm);background:linear-gradient(135deg,var(--ore),var(--ore2));color:#fff;font-weight:800;font-size:11px;padding:0 12px;cursor:pointer;font-family:'Syne',sans-serif;transition:.15s;text-transform:uppercase;letter-spacing:.04em}
+.btn-view:hover{filter:brightness(1.1)}
+
+/* EMPTY STATE */
+.state{min-height:300px;display:grid;place-items:center;text-align:center;color:var(--subtle)}
+.state-icon{font-size:42px;margin-bottom:12px}
+.state h3{font-size:14px;font-weight:700;color:var(--muted);margin-bottom:4px}
+.state p{font-size:12px}
+
+/* LOAD MORE */
+.load{display:flex;justify-content:center;margin-top:20px}
+.btn-load{height:40px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface);color:var(--text);font-weight:800;font-size:13px;padding:0 28px;cursor:pointer;font-family:'Syne',sans-serif;transition:.15s}
+.btn-load:hover{border-color:var(--ore);color:var(--ore)}
+
+/* LIGHTBOX */
+.lightbox{display:none;position:fixed;inset:0;z-index:999;background:rgba(0,0,0,.88);backdrop-filter:blur(12px);align-items:center;justify-content:center}
+.lightbox.open{display:flex}
+.lb-inner{max-width:92vw;max-height:90vh;position:relative}
+.lb-inner img{max-width:100%;max-height:85vh;border-radius:12px;object-fit:contain;box-shadow:0 24px 80px rgba(0,0,0,.7)}
+.lb-close{position:absolute;top:-14px;right:-14px;width:30px;height:30px;border-radius:50%;background:var(--surface2);border:1px solid var(--border);color:var(--text);cursor:pointer;font-size:16px;display:grid;place-items:center}
+.lb-nav{position:absolute;bottom:-50px;left:50%;transform:translateX(-50%);display:flex;gap:6px;align-items:center}
+.lb-dot{width:6px;height:6px;border-radius:50%;background:var(--border);cursor:pointer;transition:.15s}
+.lb-dot.active{background:var(--ore);transform:scale(1.4)}
+
+/* RESPONSIVE */
+@media(max-width:1100px){.filters{grid-template-columns:1fr 1fr 1fr auto}.adv-filters{grid-template-columns:1fr 1fr}.stats{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:700px){header{padding:0 14px}main{padding:14px 12px}.filters{grid-template-columns:1fr}.adv-filters{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.grid{grid-template-columns:1fr}.mine-bar{flex-wrap:wrap}.mine-chips{margin-left:0}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">⛏</div>
+    <div class="logo-text">Minera<em>Ads</em></div>
+  </div>
+  <div class="head-right">
+    <span class="pill pill-ore" id="apiStatus">⚡ API</span>
+    <span class="pill pill-green" id="connStatus">● Conectado</span>
+  </div>
+</header>
+
+<main>
+  <!-- SEARCH PANEL -->
+  <div class="search-panel">
+    <div class="panel-label">⛏ Minerador de ofertas validadas</div>
+
+    <div class="modes">
+      <button class="mode on" id="modeKeyword" onclick="setMode('keyword')">
+        <span class="dot"></span> Busca por palavra-chave
+      </button>
+      <button class="mode" id="modeValidated" onclick="setMode('validated')">
+        <span class="dot"></span> 🔥 Ofertas validadas (mais criativos)
+      </button>
+    </div>
+
+    <div class="filters">
+      <div class="fg">
+        <label>Palavra-chave / Nicho / Anunciante</label>
+        <input id="q" placeholder="Ex: emagrecer, curso online, renda extra, dropshipping...">
+      </div>
+      <div class="fg">
+        <label>País</label>
+        <select id="country">
+          <option value="BR">🇧🇷 Brasil</option>
+          <option value="US">🇺🇸 EUA</option>
+          <option value="PT">🇵🇹 Portugal</option>
+          <option value="AR">🇦🇷 Argentina</option>
+          <option value="MX">🇲🇽 México</option>
+          <option value="CO">🇨🇴 Colômbia</option>
+        </select>
+      </div>
+      <div class="fg">
+        <label>Mídia</label>
+        <select id="media">
+          <option value="ALL">Todos</option>
+          <option value="IMAGE">📷 Imagem</option>
+          <option value="VIDEO">🎬 Vídeo</option>
+          <option value="MEME">😂 Meme</option>
+        </select>
+      </div>
+      <div class="fg">
+        <label>Status</label>
+        <select id="status">
+          <option value="ACTIVE">✅ Ativos</option>
+          <option value="ALL">Todos</option>
+          <option value="INACTIVE">Inativos</option>
+        </select>
+      </div>
+      <button class="btn-search" id="searchBtn" onclick="runSearch()">
+        <span class="spin" id="searchSpin"></span>
+        <span id="searchBtnTxt">⛏ Minerar</span>
+      </button>
+    </div>
+
+    <!-- ADVANCED -->
+    <div class="adv-filters">
+      <div class="fg">
+        <label>Data início (de)</label>
+        <input type="date" id="start">
+      </div>
+      <div class="fg">
+        <label>Data início (até)</label>
+        <input type="date" id="end">
+      </div>
+      <div class="fg">
+        <label>Resultados por página</label>
+        <select id="limit">
+          <option>20</option>
+          <option selected>50</option>
+          <option>100</option>
+        </select>
+      </div>
+      <div class="fg">
+        <label>Ordenar por</label>
+        <select id="sort" onchange="render()">
+          <option value="creatives">Mais criativos (validação)</option>
+          <option value="scale">Maior escala (score)</option>
+          <option value="days">Mais tempo no ar</option>
+          <option value="recent">Mais recente</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- MÍNIMO DE CRIATIVOS -->
+  <div class="mine-bar">
+    <span class="mine-icon">🎯</span>
+    <div>
+      <div class="mine-label">Mínimo de criativos para validar</div>
+      <div class="mine-sub">Quanto mais criativos, mais a oferta foi testada e escalada</div>
+    </div>
+    <div class="mine-chips">
+      <button class="mchip on" onclick="setMinCreatives(this,0)">Todos</button>
+      <button class="mchip" onclick="setMinCreatives(this,3)">3+</button>
+      <button class="mchip" onclick="setMinCreatives(this,5)">5+</button>
+      <button class="mchip" onclick="setMinCreatives(this,10)">10+ 🔥</button>
+      <button class="mchip" onclick="setMinCreatives(this,20)">20+ ⚡</button>
+      <button class="mchip" onclick="setMinCreatives(this,50)">50+ 💎</button>
+    </div>
+  </div>
+
+  <!-- STATS -->
+  <div class="stats" id="stats">
+    <div class="stat stat-ore"><small>Total minerado</small><b id="stTotal">0</b><span>anúncios encontrados</span></div>
+    <div class="stat stat-red"><small>🔥 Alta validação</small><b id="stHigh">0</b><span>10+ criativos</span></div>
+    <div class="stat stat-amber"><small>⚡ Média validação</small><b id="stMed">0</b><span>3-9 criativos</span></div>
+    <div class="stat stat-green"><small>Anunciantes</small><b id="stAdv">0</b><span>páginas distintas</span></div>
+    <div class="stat stat-blue"><small>Média no ar</small><b id="stDays">0d</b><span>dias ativos</span></div>
+  </div>
+
+  <!-- ERROR -->
+  <div class="error" id="error"></div>
+
+  <!-- SCALE FILTER -->
+  <div class="scale-row">
+    <span class="scale-label">Filtrar:</span>
+    <button class="chip on" onclick="setScale(this,'all')">Todos</button>
+    <button class="chip" onclick="setScale(this,'hot')">🔥 Alta (10+)</button>
+    <button class="chip" onclick="setScale(this,'warm')">⚡ Média (3-9)</button>
+    <button class="chip" onclick="setScale(this,'cold')">❄️ Baixa (1-2)</button>
+  </div>
+
+  <!-- RESULTS -->
+  <section id="results">
+    <div class="state">
+      <div class="state-icon">⛏</div>
+      <h3>Pronto para minerar</h3>
+      <p>Digite uma palavra-chave ou use o modo Ofertas Validadas</p>
+    </div>
+  </section>
+</main>
+
+<!-- LIGHTBOX -->
+<div class="lightbox" id="lightbox" onclick="closeLightbox(event)">
+  <div class="lb-inner" id="lbInner">
+    <button class="lb-close" onclick="closeLightbox()">✕</button>
+    <img id="lbImg" src="" alt="">
+    <div class="lb-nav" id="lbNav"></div>
+  </div>
+</div>
+
+<script>
+let mode='keyword', scale='all', minCreatives=0, ads=[], nextCursor=null;
+let lbImages=[], lbIdx=0;
+
+// Avatar colors
+const BG=['rgba(249,115,22,.15)','rgba(34,197,94,.15)','rgba(96,165,250,.15)','rgba(168,85,247,.15)','rgba(245,158,11,.15)','rgba(239,68,68,.15)'];
+const FG=['#f97316','#22c55e','#60a5fa','#a855f7','#f59e0b','#ef4444'];
+
+/* ─── MODE ─── */
+function setMode(v){
+  mode=v;
+  modeKeyword.classList.toggle('on',v==='keyword');
+  modeValidated.classList.toggle('on',v==='validated');
+  q.placeholder=v==='validated'
+    ?'Opcional: refine por nicho (ex: emagrecimento, finanças, renda extra)'
+    :'Ex: emagrecer, curso online, dropshipping, renda extra...';
+  if(v==='validated')sort.value='creatives';
+}
+
+/* ─── MIN CREATIVES ─── */
+function setMinCreatives(el,val){
+  document.querySelectorAll('.mchip').forEach(c=>c.classList.remove('on'));
+  el.classList.add('on');
+  minCreatives=val;
+  render();
+}
+
+/* ─── SCALE FILTER ─── */
+function setScale(el,v){
+  document.querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));
+  el.classList.add('on');
+  scale=v;
+  render();
+}
+
+/* ─── HELPERS ─── */
+function creativeLevel(n){return n>=10?'hot':n>=3?'warm':'cold'}
+function daysAgo(s){if(!s)return null;const d=Math.floor((Date.now()-new Date(s))/86400000);return d>=0?d:null}
+function fmt(s){if(!s)return '-';try{return new Date(s).toLocaleDateString('pt-BR')}catch{return s}}
+function esc(s){return String(s||'').replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))}
+function ava(name,i){
+  const ini=String(name||'A').trim().split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
+  return `<div class="ava" style="background:${BG[i%6]};color:${FG[i%6]}">${esc(ini)}</div>`;
+}
+
+function score(ad){
+  const imp=ad.impressions||{};
+  const hi=Number(imp.upper_bound||imp.lower_bound||0);
+  if(hi>=1e7)return 95;if(hi>=5e6)return 85;if(hi>=1e6)return 70;if(hi>=1e5)return 55;if(hi>=1e4)return 35;
+  let s=0;
+  s+=Math.min(Number(ad.collation_count||1)*8,32);
+  const d=ad.total_active_time?Math.floor(Number(ad.total_active_time)/86400):(daysAgo(ad.ad_delivery_start_time)||0);
+  s+=Math.min(d,45);
+  s+=Math.min((ad.publisher_platforms||[]).length*4,16);
+  if(ad.creative_image_url)s+=4;
+  if(Number(ad.impressions_index||0)>0)s+=18;
+  return Math.max(1,Math.round(s));
+}
+
+function sorted(list){
+  const by=sort.value;
+  return [...list].sort((a,b)=>{
+    if(by==='creatives') return b._creatives-a._creatives;
+    if(by==='scale') return b._score-a._score;
+    if(by==='days') return (daysAgo(b.ad_delivery_start_time)||0)-(daysAgo(a.ad_delivery_start_time)||0);
+    return new Date(b.ad_delivery_start_time||0)-new Date(a.ad_delivery_start_time||0);
+  });
+}
+
+/* ─── FETCH ─── */
+async function fetchAds(after){
+  const p=new URLSearchParams({mode,search_terms:q.value.trim(),country:country.value,status:status.value,media:media.value,limit:limit.value});
+  if(start.value)p.set('start_date',start.value);
+  if(end.value)p.set('end_date',end.value);
+  if(after)p.set('after',after);
+  const r=await fetch('/search?'+p);
+  const data=await r.json();
+  if(!r.ok||data.error)throw new Error(data.error?.message||'Erro no servidor');
+  return data;
+}
+
+/* ─── SEARCH ─── */
+async function runSearch(){
+  const term=q.value.trim();
+  if(!term&&mode==='keyword'){showError('Digite uma palavra-chave ou use o modo Ofertas Validadas.');return}
+  error.style.display='none';
+  searchBtn.disabled=true;
+  searchBtn.classList.add('loading');
+  searchBtnTxt.textContent='Minerando...';
+  results.innerHTML='<div class="state"><div class="state-icon" style="animation:pulse 1s infinite">⛏</div><h3>Minerando ofertas...</h3><p>Buscando e analisando criativos</p></div>';
+  ads=[];nextCursor=null;
+  try{
+    const data=await fetchAds();
+    ads=(data.data||[]).map(a=>({...a,_score:score(a),_creatives:Math.max(1,Number(a.collation_count||1))}));
+    nextCursor=data.paging?.cursors?.after||null;
+    updateStats();
+    render();
+  }catch(e){showError(e.message);results.innerHTML='<div class="state"><div class="state-icon">⚠️</div><h3>Erro na busca</h3><p>'+esc(e.message)+'</p></div>'}
+  finally{searchBtn.disabled=false;searchBtn.classList.remove('loading');searchBtnTxt.textContent='⛏ Minerar'}
+}
+
+function showError(msg){error.textContent=msg;error.style.display='block'}
+
+/* ─── STATS ─── */
+function updateStats(){
+  stats.style.display='grid';
+  stTotal.textContent=ads.length;
+  stHigh.textContent=ads.filter(a=>a._creatives>=10).length;
+  stMed.textContent=ads.filter(a=>a._creatives>=3&&a._creatives<10).length;
+  stAdv.textContent=new Set(ads.map(a=>a.page_name)).size;
+  const withD=ads.filter(a=>a.ad_delivery_start_time);
+  const avg=withD.length?Math.round(withD.reduce((s,a)=>s+(daysAgo(a.ad_delivery_start_time)||0),0)/withD.length):0;
+  stDays.textContent=avg+'d';
+}
+
+/* ─── RENDER ─── */
+function render(){
+  let list=ads.filter(a=>scale==='all'||creativeLevel(a._creatives)===scale);
+  if(minCreatives>0) list=list.filter(a=>a._creatives>=minCreatives);
+  list=sorted(list);
+
+  if(!list.length){
+    results.innerHTML='<div class="state"><div class="state-icon">🔍</div><h3>Nenhum resultado</h3><p>Tente ajustar os filtros de escala ou mínimo de criativos</p></div>';
+    return;
+  }
+
+  let html=`<div class="results-head">
+    <div class="results-count"><em>${list.length}</em> oferta${list.length!==1?'s':''} minerada${list.length!==1?'s':''}</div>
+    <span style="font-size:11px;color:var(--muted)">ord. por: ${sort.options[sort.selectedIndex].text}</span>
+  </div><div class="grid">`;
+
+  list.forEach((ad,i)=>{
+    const page=ad.page_name||'Anunciante';
+    const body=(ad.ad_creative_bodies||[])[0]||(ad.ad_creative_link_titles||[])[0]||'(sem texto disponível)';
+    const d=daysAgo(ad.ad_delivery_start_time);
+    const images=(ad.creative_images&&ad.creative_images.length?ad.creative_images:(ad.creative_image_url?[ad.creative_image_url]:[])).filter(Boolean);
+    const mainImg=images[0]||'';
+    const snap=ad.ad_snapshot_url||'';
+    const creatives=ad._creatives;
+    const lvl=creativeLevel(creatives);
+    const imp=ad.impressions;
+    const impTxt=imp&&Number(imp.lower_bound||0)>0?'≥'+Number(imp.lower_bound||0).toLocaleString('pt-BR'):'N/D';
+    const plats=(ad.publisher_platforms||['facebook']).map(p=>String(p).replace(/_/g,' ')).join(' · ');
+
+    // Mini preview strip (images 2-5)
+    const miniImgs=images.slice(1,5).map(src=>
+      `<img class="mini-img" src="${esc(src)}" alt="" loading="lazy" onclick="openLightbox(${ads.indexOf(ad)},${images.indexOf(src)})" style="cursor:pointer">`
+    ).join('');
+    const moreBadge=images.length>5?`<div class="more-badge">+${images.length-5}</div>`:'';
+
+    // Validation tag
+    const vtagClass=lvl==='hot'?'vtag-hot':lvl==='warm'?'vtag-warm':'vtag-cold';
+    const vtagText=lvl==='hot'?'🔥 Validado':lvl==='warm'?'⚡ Escalando':'❄️ Novo';
+
+    html+=`<article class="card">
+      <div class="thumb">
+        ${mainImg
+          ?`<img class="thumb-img" src="${esc(mainImg)}" alt="Preview" loading="lazy" onclick="openLightbox(${ads.indexOf(ad)},0)" style="cursor:zoom-in">`
+          :`<div class="thumb-placeholder"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M4 5h16a1 1 0 011 1v12a1 1 0 01-1 1H4a1 1 0 01-1-1V6a1 1 0 011-1zm11 3a2 2 0 110 4 2 2 0 010-4zM5 17l4-4 3 3 3-4 4 5H5z"/></svg><p>Sem preview</p></div>`}
+        <div class="platform-badge" title="${esc(plats)}">${esc(plats.slice(0,18)+(plats.length>18?'…':''))}</div>
+        <div class="creative-badge">
+          <span class="creative-badge-num">${creatives}</span>
+          <span class="creative-badge-label">criativos</span>
+        </div>
+        ${(miniImgs||moreBadge)?`<div class="preview-strip">${miniImgs}${moreBadge}</div>`:''}
+        <div class="vtag ${vtagClass}">${vtagText}</div>
+      </div>
+      <div class="card-body">
+        <div class="card-top">
+          ${ava(page,i)}
+          <div style="min-width:0">
+            <div class="page-name" title="${esc(page)}">${esc(page)}</div>
+            <div class="page-days">${d!==null?d+' dias no ar':'Data desconhecida'}</div>
+          </div>
+        </div>
+        <div class="copy-text">${esc(body)}</div>
+        <div class="metrics">
+          <div class="metric highlight">
+            <b>${creatives}</b>
+            <span>Criativos</span>
+          </div>
+          <div class="metric">
+            <b>${ad._score}</b>
+            <span>Score</span>
+          </div>
+          <div class="metric">
+            <b style="font-size:11px">${impTxt}</b>
+            <span>Impressões</span>
+          </div>
+        </div>
+        <div class="card-foot">
+          <span class="date-text">desde ${fmt(ad.ad_delivery_start_time)}</span>
+          <div class="actions">
+            ${images.length>1?`<button class="btn-icon" title="Ver todos os criativos (${images.length})" onclick="openLightbox(${ads.indexOf(ad)},0)">🖼</button>`:''}
+            <button class="btn-icon" title="Copiar texto" onclick="copyAd(${ads.indexOf(ad)})">📋</button>
+            ${snap?`<button class="btn-view" onclick="window.open('${esc(snap)}','_blank')">Ver anúncio ↗</button>`:''}
+          </div>
+        </div>
+      </div>
+    </article>`;
+  });
+
+  html+='</div>';
+  if(nextCursor)html+='<div class="load"><button class="btn-load" onclick="loadMore()">Carregar mais resultados</button></div>';
+  results.innerHTML=html;
+}
+
+/* ─── LOAD MORE ─── */
+async function loadMore(){
+  try{
+    const data=await fetchAds(nextCursor);
+    const more=(data.data||[]).map(a=>({...a,_score:score(a),_creatives:Math.max(1,Number(a.collation_count||1))}));
+    ads=[...ads,...more];
+    nextCursor=data.paging?.cursors?.after||null;
+    updateStats();render();
+  }catch(e){showError(e.message)}
+}
+
+/* ─── COPY ─── */
+function copyAd(i){
+  const body=(ads[i]?.ad_creative_bodies||[])[0]||'';
+  navigator.clipboard.writeText(body).then(()=>{
+    // flash feedback
+    const btns=document.querySelectorAll('.btn-icon');
+  }).catch(()=>{});
+}
+
+/* ─── LIGHTBOX ─── */
+function openLightbox(adIdx,imgIdx){
+  const ad=ads[adIdx];
+  if(!ad)return;
+  const images=(ad.creative_images&&ad.creative_images.length?ad.creative_images:(ad.creative_image_url?[ad.creative_image_url]:[])).filter(Boolean);
+  if(!images.length)return;
+  lbImages=images;lbIdx=imgIdx;
+  updateLightbox();
+  lightbox.classList.add('open');
+  document.body.style.overflow='hidden';
+}
+
+function updateLightbox(){
+  lbImg.src=lbImages[lbIdx]||'';
+  lbNav.innerHTML=lbImages.map((_, i)=>`<div class="lb-dot${i===lbIdx?' active':''}" onclick="lbGo(${i})"></div>`).join('');
+}
+
+function lbGo(i){lbIdx=i;updateLightbox()}
+
+function closeLightbox(e){
+  if(!e||e.target===lightbox||e.currentTarget.classList.contains('lb-close')){
+    lightbox.classList.remove('open');
+    document.body.style.overflow='';
+  }
+}
+
+// Keyboard nav
+document.addEventListener('keydown',e=>{
+  if(!lightbox.classList.contains('open'))return;
+  if(e.key==='Escape')closeLightbox();
+  if(e.key==='ArrowRight')lbGo((lbIdx+1)%lbImages.length);
+  if(e.key==='ArrowLeft')lbGo((lbIdx-1+lbImages.length)%lbImages.length);
+});
+
+// Enter to search
+q.addEventListener('keydown',e=>{if(e.key==='Enter')runSearch()});
+
+// pulse animation for loading state
+const style=document.createElement('style');
+style.textContent='@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}';
+document.head.appendChild(style);
+</script>
+</body>
+</html>
